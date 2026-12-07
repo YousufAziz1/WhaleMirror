@@ -1,0 +1,57 @@
+# WhaleMirror
+
+**Autonomous Solana Smart-Money Forensic & Policy-Guarded Copy-Execution AI Agent**
+
+> Built from Dec 7, 2026 for the **Superteam x CoinGecko "Long Tail: AI Agents with CoinGecko Data"** hackathon.
+
+WhaleMirror autonomously investigates any Solana whale or smart-money wallet using live Solana JSON-RPC and CoinGecko Onchain API data, audits underlying long-tail token pools for liquidity and rug risk, computes a deterministic 0–100 Trust Score, and generates a policy-guarded copy-execution plan (Jupiter Swap + Solana Actions/Blinks).
+
+---
+
+## How CoinGecko API is Used
+
+All CoinGecko API calls run strictly server-side inside Next.js Route Handlers (`src/app/api/**`) via `src/lib/coingecko.ts`, with full **CoinGecko Data Receipts** exposed in the UI for zero-hallucination auditability:
+
+- **Long-Tail Pool Discovery (`/api/discover`):** Queries `/onchain/pools/megafilter?networks=solana&sort=h24_volume_usd_desc&page=1` (with automatic fallback to `/onchain/networks/solana/trending_pools` on public tier).
+- **Live Token Pricing (`/api/investigate`):** Queries `/onchain/simple/networks/solana/token_price/{addresses}` to value SPL token holdings in USD.
+- **Pool & Rug-Shield Audit (`/api/investigate`):** Queries `/onchain/networks/solana/tokens/{address}/pools` to inspect pool reserve USD, 24h volume, and 24h buy/sell transaction pressure.
+
+[Data powered by CoinGecko API](https://www.coingecko.com/en/api)
+
+---
+
+## How Solana is Used
+
+- **Live Solana JSON-RPC (`@solana/web3.js`):** Fetches real-time SOL balance (`getBalance`), SPL token holdings (`getParsedTokenAccountsByOwner`), and recent transaction cadence (`getSignaturesForAddress`).
+- **Solana Wallet Connect:** Connects directly to Phantom / Solflare (`window.solana`) with Mainnet-Beta / Devnet cluster selection.
+- **Policy-Guarded Jupiter Swap:** Generates guarded swap links (`https://jup.ag/swap/SOL-{mint}`) only for tokens that pass the user's minimum pool liquidity, max position size, and max slippage guardrails.
+- **Solana Actions / Blinks (`/api/actions/mirror` + `public/actions.json`):** Compliant `GET` + `POST` Solana Action endpoint that builds an unsigned Solana Memo transaction recording the verified CoinGecko-backed mirror decision on-chain.
+
+---
+
+## Setup & Local Development
+
+1. Clone the repository and install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy `.env.example` to `.env.local` and optionally add your server-side keys:
+   ```bash
+   cp .env.example .env.local
+   ```
+   - `COINGECKO_API_KEY`: Optional CoinGecko Pro or Demo API key (falls back to live public endpoints if unset).
+   - `COINGECKO_API_TIER`: `pro` | `demo` | `public`
+   - `SOLANA_RPC_URL`: Solana JSON-RPC endpoint (defaults to `https://api.mainnet-beta.solana.com`).
+   - `GEMINI_API_KEY` / `OPENAI_API_KEY`: Optional LLM key for executive brief synthesis.
+3. Run the development server:
+   ```bash
+   npm run dev
+   ```
+
+---
+
+## Screenshots
+
+- `docs/screenshots/dashboard.png` — Main forensic terminal & 4-step agent trace
+- `docs/screenshots/verdict-mirror.png` — Trust Score verdict & Policy-Guarded Mirror Execution
+- `docs/screenshots/data-receipts.png` — Expandable CoinGecko Data Receipts drawer
