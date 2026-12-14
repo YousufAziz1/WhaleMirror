@@ -11,6 +11,7 @@ interface LongTailFeedProps {
 
 function formatUsdCompact(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return "$0";
+  if (value < 1) return "<$1";
   if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
   if (value >= 10_000) return `$${(value / 1_000).toFixed(0)}k`;
   if (value >= 1_000) return `$${(value / 1_000).toFixed(1)}k`;

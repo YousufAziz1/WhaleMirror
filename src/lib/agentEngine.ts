@@ -116,11 +116,14 @@ export async function runForensicInvestigation(
         poolReserveUsd: null,
         volume24hUsd: null,
         buySellRatio: null,
-        riskFlag: priceUsd === null ? ("UNPRICED" as const) : ("SAFE" as const),
+        // Priced is not the same as audited: only top holdings get a pool
+        // audit, so unaudited rows must not claim a SAFE verdict.
+        riskFlag:
+          priceUsd === null ? ("UNPRICED" as const) : ("UNAUDITED" as const),
         riskReason:
           priceUsd === null
             ? "No active CoinGecko pool price found"
-            : "Priced via CoinGecko Onchain API",
+            : "Priced via CoinGecko Onchain API; pool outside the top-4 audit set",
       };
     })
     .sort((a, b) => (b.valueUsd ?? -1) - (a.valueUsd ?? -1));
@@ -233,15 +236,30 @@ export async function runForensicInvestigation(
     );
   }
   if (failedAudits > 0) {
-    score -= failedAudits * 15;
+    // Weight failures by exposure: a failed pool behind a dust position is
+    // noise, while a failed pool behind a major holding is exit-liquidity.
+    const holdingValueByMint = new Map(
+      rawHoldings.map((h) => [h.mint, h.valueUsd ?? 0])
+    );
+    let penalty = 0;
+    for (const audit of poolAudits) {
+      if (audit.auditVerdict !== "FAIL") continue;
+      const exposure = holdingValueByMint.get(audit.tokenAddress) ?? 0;
+      penalty +=
+        exposure >= 10_000 || exposure >= totalPortfolioUsd * 0.05 ? 15 : 5;
+    }
+    score -= penalty;
     findings.push(
-      `${failedAudits} of ${poolAudits.length} audited token pool(s) failed liquidity depth checks (<$10k reserve).`
+      `${failedAudits} of ${poolAudits.length} audited token pool(s) failed liquidity depth checks (<$10k reserve), weighted by holding exposure (-${penalty} pts).`
     );
   }
   if (unpricedCount > 5) {
-    score -= 10;
+    // Large wallets accumulate spam/dust airdrops; only treat unpriced
+    // tokens as a strong negative when the wallet itself is small.
+    const penalty = totalPortfolioUsd < 10_000 ? 10 : 5;
+    score -= penalty;
     findings.push(
-      `${unpricedCount} unpriced/dust SPL tokens detected in wallet.`
+      `${unpricedCount.toLocaleString("en-US")} unpriced/dust SPL tokens detected in wallet (-${penalty} pts).`
     );
   }
 

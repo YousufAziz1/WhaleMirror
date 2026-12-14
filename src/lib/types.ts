@@ -39,7 +39,7 @@ export interface TokenHolding {
   poolReserveUsd: number | null;
   volume24hUsd: number | null;
   buySellRatio: number | null;
-  riskFlag: "SAFE" | "CAUTION" | "ILLIQUID" | "UNPRICED";
+  riskFlag: "SAFE" | "CAUTION" | "ILLIQUID" | "UNPRICED" | "UNAUDITED";
   riskReason: string;
 }
 

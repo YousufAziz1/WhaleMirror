@@ -146,7 +146,9 @@ export function ForensicVerdictCard({ result }: ForensicVerdictCardProps) {
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-300">
                     {h.priceUsd !== null
-                      ? `$${h.priceUsd < 0.01 ? h.priceUsd.toFixed(6) : h.priceUsd.toFixed(4)}`
+                      ? h.priceUsd > 0 && h.priceUsd < 0.000001
+                        ? `$${h.priceUsd.toExponential(2)}`
+                        : `$${h.priceUsd < 0.01 ? h.priceUsd.toFixed(6) : h.priceUsd.toFixed(4)}`
                       : "—"}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium text-white">
@@ -156,7 +158,9 @@ export function ForensicVerdictCard({ result }: ForensicVerdictCardProps) {
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-300">
                     {h.poolReserveUsd !== null
-                      ? `$${h.poolReserveUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}`
+                      ? h.poolReserveUsd < 1
+                        ? "<$1"
+                        : `$${h.poolReserveUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}`
                       : "—"}
                   </td>
                   <td className="py-2.5 pl-3">
