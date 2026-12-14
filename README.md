@@ -12,6 +12,23 @@ The agent runs a 4-step trace: (1) wallet & holdings discovery via Solana RPC + 
 
 ---
 
+## Autonomous Watch Mode
+
+WhaleMirror does not need a human clicking "run" for every check:
+
+- **In the app:** click **Start autonomous watch** and the agent re-investigates the selected whale on its own every 30/60/120 seconds (your choice), re-applying the same guardrails to fresh CoinGecko data each cycle. A timestamped **decision log** records every cycle — Trust Score, verdict, approved/blocked tokens, and what changed since the previous cycle (score delta, verdict change, newly approved/blocked tokens) — and persists across reloads. A banner alerts you if the verdict changes. Failed cycles back off automatically and the watch stops after 3 consecutive failures, so it never hammers the API. Honest scope: the in-browser watch runs autonomously while it is on in the tab.
+- **Headless / scheduler-driven:** one full agent cycle is exposed as a server endpoint, so any external scheduler (cron, GitHub Actions, a worker) can run the agent without a browser:
+
+  ```bash
+  curl "https://whale-mirror-rose.vercel.app/api/agent/run?wallet=9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"
+  ```
+
+  It returns the decision (Trust Score, verdict, approved/blocked candidates with reasons), the executive brief, agent steps, and a receipts summary (endpoint, HTTP status, latency, timestamp for every CoinGecko/RPC call). Optional policy params: `maxPositionUsd`, `maxSlippageBps`, `minPoolLiquidityUsd`. Compare `trustScore`/`verdict` between scheduled cycles to detect changes.
+
+**Judge test (30 seconds):** open the live app, click **Start autonomous watch** (30s interval), and watch two decision-log entries appear on their own; then open the Data Receipts drawer to audit the numbers behind them.
+
+---
+
 ## How CoinGecko API is Used
 
 All CoinGecko API calls run strictly server-side inside Next.js Route Handlers (`src/app/api/**`) via `src/lib/coingecko.ts`, with full **CoinGecko Data Receipts** exposed in the UI for zero-hallucination auditability:

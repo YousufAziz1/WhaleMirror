@@ -96,6 +96,20 @@ export interface MirrorPlan {
   rejectedCandidates: RejectedCandidate[];
 }
 
+export interface WatchLogEntry {
+  id: string;
+  timestamp: string;
+  walletAddress: string;
+  trustScore: number;
+  verdict: InvestigationResult["verdict"];
+  approvedCount: number;
+  blockedCount: number;
+  approvedSymbols: string[];
+  blockedSymbols: string[];
+  changes: string[];
+  verdictChanged: boolean;
+}
+
 export interface InvestigationResult {
   walletAddress: string;
   solBalance: number;
