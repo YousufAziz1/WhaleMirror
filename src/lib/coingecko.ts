@@ -157,6 +157,22 @@ function parsePoolItem(item: GtPoolItem): TrendingPool {
   };
 }
 
+function dedupePoolsByPair(pools: TrendingPool[]): TrendingPool[] {
+  // Megafilter can return the same pair from several pools/DEXes; keep the
+  // highest-volume pool per pair so the feed never shows duplicate cards.
+  const bestByPair = new Map<string, TrendingPool>();
+  for (const pool of pools) {
+    const key = pool.name.toUpperCase();
+    const existing = bestByPair.get(key);
+    if (!existing || pool.volume24hUsd > existing.volume24hUsd) {
+      bestByPair.set(key, pool);
+    }
+  }
+  return [...bestByPair.values()].sort(
+    (a, b) => b.volume24hUsd - a.volume24hUsd
+  );
+}
+
 export async function fetchSolanaMegafilterPools(
   receipts: DataReceipt[]
 ): Promise<TrendingPool[]> {
@@ -171,7 +187,7 @@ export async function fetchSolanaMegafilterPools(
       })
     );
     if (res.ok && res.data?.data?.length) {
-      return res.data.data.slice(0, 12).map(parsePoolItem);
+      return dedupePoolsByPair(res.data.data.map(parsePoolItem)).slice(0, 12);
     }
   }
 
@@ -187,7 +203,10 @@ export async function fetchSolanaMegafilterPools(
   );
 
   if (fallback.ok && fallback.data?.data?.length) {
-    return fallback.data.data.slice(0, 12).map(parsePoolItem);
+    return dedupePoolsByPair(fallback.data.data.map(parsePoolItem)).slice(
+      0,
+      12
+    );
   }
   return [];
 }
@@ -276,11 +295,20 @@ export async function fetchPoolAndTokenAudit(
     );
   }
 
-  if (buyPressurePct < 35 && totalTx > 20) {
+  if (totalTx === 0) {
     if (auditVerdict === "PASS") auditVerdict = "WARN";
-    auditReasons.push(`Heavy sell pressure (${100 - buyPressurePct}% sells in 24h)`);
-  } else if (totalTx > 0) {
-    auditReasons.push(`Balanced/bullish flow (${buyPressurePct}% buys in 24h)`);
+    auditReasons.push("No 24h pool trades recorded");
+  } else if (buyPressurePct < 35) {
+    if (auditVerdict === "PASS") auditVerdict = "WARN";
+    auditReasons.push(
+      totalTx > 20
+        ? `Heavy sell pressure (${100 - buyPressurePct}% sells in 24h)`
+        : `Sell-skewed flow on thin volume (${buyPressurePct}% buys, ${totalTx} trades in 24h)`
+    );
+  } else if (buyPressurePct >= 65) {
+    auditReasons.push(`Bullish flow (${buyPressurePct}% buys in 24h)`);
+  } else {
+    auditReasons.push(`Balanced flow (${buyPressurePct}% buys in 24h)`);
   }
 
   return {

@@ -76,7 +76,9 @@ export function DataReceiptsDrawer({ receipts }: DataReceiptsDrawerProps) {
                     >
                       {r.source} ({r.tier})
                     </span>
-                    <span className="text-slate-200">{r.endpoint}</span>
+                    <span className="break-all text-slate-200">
+                      {r.endpoint}
+                    </span>
                   </div>
                   <div className="flex items-center gap-3 text-[11px] text-slate-400">
                     <span
@@ -92,9 +94,24 @@ export function DataReceiptsDrawer({ receipts }: DataReceiptsDrawerProps) {
                     <span>{r.timestamp}</span>
                   </div>
                 </div>
-                <div className="mt-2 text-[11px] text-slate-400">
+                <div className="mt-2 break-all text-[11px] text-slate-400">
                   Fields: {JSON.stringify(r.keyFields)}
                 </div>
+                {r.rawPreview !== undefined && r.rawPreview !== null && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-[11px] font-medium text-emerald-400 hover:underline">
+                      Raw JSON response
+                    </summary>
+                    <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md border border-slate-800 bg-black/40 p-2 text-[10px] leading-relaxed text-slate-300">
+                      {(() => {
+                        const raw = JSON.stringify(r.rawPreview, null, 2);
+                        return raw.length > 6000
+                          ? `${raw.slice(0, 6000)}\n… truncated for display (${raw.length.toLocaleString()} chars total)`
+                          : raw;
+                      })()}
+                    </pre>
+                  </details>
+                )}
               </div>
             ))}
           </div>

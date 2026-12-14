@@ -9,6 +9,27 @@ interface LongTailFeedProps {
   isLoading: boolean;
 }
 
+function formatUsdCompact(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "$0";
+  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
+  if (value >= 10_000) return `$${(value / 1_000).toFixed(0)}k`;
+  if (value >= 1_000) return `$${(value / 1_000).toFixed(1)}k`;
+  // Sub-$1k reserves must not render as "$0k" next to millions in volume.
+  return `$${value.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+}
+
+function formatPctChange(value: number): string {
+  if (!Number.isFinite(value)) return "0.0%";
+  const sign = value > 0 ? "+" : "";
+  if (Math.abs(value) >= 10_000) {
+    return `${sign}${(value / 1_000).toFixed(1)}k%`;
+  }
+  return `${sign}${value.toLocaleString("en-US", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })}%`;
+}
+
 export function LongTailFeed({ pools, isLoading }: LongTailFeedProps) {
   return (
     <section className="rounded-xl border border-slate-800 bg-[#0D1322] p-5">
@@ -67,8 +88,7 @@ export function LongTailFeed({ pools, isLoading }: LongTailFeedProps) {
                     ) : (
                       <TrendingDown className="h-3 w-3" />
                     )}
-                    {isUp ? "+" : ""}
-                    {pool.priceChange24h.toFixed(1)}%
+                    {formatPctChange(pool.priceChange24h)}
                   </span>
                 </div>
 
@@ -76,19 +96,13 @@ export function LongTailFeed({ pools, isLoading }: LongTailFeedProps) {
                   <span>
                     Vol:{" "}
                     <strong className="font-mono text-slate-200 tabular-nums">
-                      $
-                      {pool.volume24hUsd >= 1_000_000
-                        ? `${(pool.volume24hUsd / 1_000_000).toFixed(2)}M`
-                        : `${(pool.volume24hUsd / 1_000).toFixed(0)}k`}
+                      {formatUsdCompact(pool.volume24hUsd)}
                     </strong>
                   </span>
                   <span>
                     Liq:{" "}
                     <strong className="font-mono text-slate-200 tabular-nums">
-                      $
-                      {pool.reserveUsd >= 1_000_000
-                        ? `${(pool.reserveUsd / 1_000_000).toFixed(2)}M`
-                        : `${(pool.reserveUsd / 1_000).toFixed(0)}k`}
+                      {formatUsdCompact(pool.reserveUsd)}
                     </strong>
                   </span>
                 </div>

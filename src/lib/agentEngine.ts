@@ -86,9 +86,14 @@ export async function runForensicInvestigation(
   // STEP 1: Wallet & Holdings Discovery
   const s1Start = Date.now();
   const rpcSnapshot = await fetchWalletHoldingsViaRpc(walletAddress, receipts);
+  // Price the largest-balance accounts first so whale wallets with hundreds
+  // of token accounts still get their meaningful holdings valued.
   const mintsToPrice = [
     SOL_MINT,
-    ...rpcSnapshot.tokenAccounts.slice(0, 20).map((t) => t.mint),
+    ...[...rpcSnapshot.tokenAccounts]
+      .sort((a, b) => b.balance - a.balance)
+      .slice(0, 29)
+      .map((t) => t.mint),
   ];
   const prices = await fetchSolanaTokenPrices(mintsToPrice, receipts);
   const solPriceUsd = prices[SOL_MINT] || 0;
@@ -215,16 +220,22 @@ export async function runForensicInvestigation(
   const passedAudits = poolAudits.filter((a) => a.auditVerdict === "PASS").length;
   const unpricedCount = rawHoldings.filter((h) => h.riskFlag === "UNPRICED").length;
 
+  if (solPriceUsd === 0) {
+    findings.push(
+      "CoinGecko pricing was unavailable for this run, so USD values are understated; re-run to refresh."
+    );
+  }
+
   if (passedAudits > 0) {
     score += Math.min(20, passedAudits * 8);
     findings.push(
-      `${passedAudits} held token(s) passed CoinGecko pool liquidity & flow checks.`
+      `${passedAudits} of ${poolAudits.length} audited token pool(s) passed liquidity & flow checks (PASS verdict).`
     );
   }
   if (failedAudits > 0) {
     score -= failedAudits * 15;
     findings.push(
-      `${failedAudits} held token(s) failed liquidity depth checks (<$10k reserve).`
+      `${failedAudits} of ${poolAudits.length} audited token pool(s) failed liquidity depth checks (<$10k reserve).`
     );
   }
   if (unpricedCount > 5) {
@@ -256,12 +267,49 @@ export async function runForensicInvestigation(
   const safeCandidates: MirrorCandidate[] = [];
   const rejectedCandidates: RejectedCandidate[] = [];
 
+  const holdingByMint = new Map(rawHoldings.map((h) => [h.mint, h]));
+
   for (const audit of poolAudits) {
+    const holding = holdingByMint.get(audit.tokenAddress);
+    const holdingValueUsd = holding?.valueUsd ?? 0;
+    const totalTx24h = audit.buys24h + audit.sells24h;
+
+    // Never mirror a token the target wallet barely holds: a zero/dust
+    // position is not a smart-money signal worth copying.
+    if (!holding || holding.balance <= 0 || holdingValueUsd < 10) {
+      rejectedCandidates.push({
+        mint: audit.tokenAddress,
+        symbol: audit.tokenSymbol,
+        reason: `Target wallet holds only $${holdingValueUsd.toFixed(2)} of this token (dust position) — not a copyable smart-money signal.`,
+      });
+      continue;
+    }
+
     if (audit.reserveUsd < minPoolLiquidityUsd) {
       rejectedCandidates.push({
         mint: audit.tokenAddress,
         symbol: audit.tokenSymbol,
         reason: `Pool liquidity $${audit.reserveUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })} is below your $${minPoolLiquidityUsd.toLocaleString("en-US")} guardrail.`,
+      });
+      continue;
+    }
+
+    // Block exit-liquidity setups: heavy sell pressure means mirroring
+    // would buy into distribution, however deep the pool is.
+    if (audit.buyPressurePct < 35 && totalTx24h > 20) {
+      rejectedCandidates.push({
+        mint: audit.tokenAddress,
+        symbol: audit.tokenSymbol,
+        reason: `Heavy sell pressure (${100 - audit.buyPressurePct}% sells across ${totalTx24h} trades in 24h) — blocked as exit-liquidity risk.`,
+      });
+      continue;
+    }
+
+    if (audit.auditVerdict === "FAIL") {
+      rejectedCandidates.push({
+        mint: audit.tokenAddress,
+        symbol: audit.tokenSymbol,
+        reason: `Failed Rug-Shield audit: ${audit.auditReasons.join("; ")}.`,
       });
       continue;
     }
@@ -281,7 +329,7 @@ export async function runForensicInvestigation(
       volume24hUsd: audit.volume24hUsd,
       buyPressurePct: audit.buyPressurePct,
       jupiterSwapUrl: `https://jup.ag/swap/SOL-${audit.tokenAddress}`,
-      reason: `Passed liquidity guardrail ($${audit.reserveUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })} reserve, ${audit.buyPressurePct}% 24h buy flow).`,
+      reason: `Passed liquidity guardrail ($${audit.reserveUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })} reserve, ${audit.buyPressurePct}% 24h buy flow)${audit.auditVerdict === "WARN" ? "; audit caution: " + audit.auditReasons.join("; ") : ""}.`,
     });
   }
 
@@ -290,9 +338,13 @@ export async function runForensicInvestigation(
     title: "Policy-Guarded Mirror Plan",
     status: "completed",
     durationMs: Date.now() - s4Start,
-    summary: `Approved ${safeCandidates.length} safe mirror candidate(s) and blocked ${rejectedCandidates.length} illiquid token(s) under $${minPoolLiquidityUsd.toLocaleString("en-US")} guardrail.`,
+    summary: `Approved ${safeCandidates.length} mirror candidate(s) and blocked ${rejectedCandidates.length} token(s) under the $${minPoolLiquidityUsd.toLocaleString("en-US")} liquidity guardrail, dust-position and sell-pressure checks.`,
     toolsUsed: ["Policy Guardrail Engine", "Jupiter Swap Router"],
   });
+
+  findings.push(
+    `Mirror plan: ${safeCandidates.length} candidate(s) approved, ${rejectedCandidates.length} blocked by the $${minPoolLiquidityUsd.toLocaleString("en-US")} liquidity guardrail, dust-position (<$10 held) and heavy-sell-pressure checks.`
+  );
 
   const deterministicBrief = `WhaleMirror scored ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)} at ${trustScore}/100 (${verdict}) with $${totalPortfolioUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })} in tracked Solana assets. ${safeCandidates.length} token(s) passed the $${minPoolLiquidityUsd.toLocaleString("en-US")} pool liquidity guardrail for guarded copy-execution.`;
 

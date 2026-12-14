@@ -28,7 +28,7 @@ export default function HomePage() {
   const [connectedAddress, setConnectedAddress] = useState<string | null>(null);
 
   const [walletAddress, setWalletAddress] = useState<string>(
-    "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
+    "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"
   );
   const [maxPositionUsd, setMaxPositionUsd] = useState<number>(250);
   const [maxSlippageBps, setMaxSlippageBps] = useState<number>(100);
