@@ -6,6 +6,10 @@
 
 WhaleMirror autonomously investigates any Solana whale or smart-money wallet using live Solana JSON-RPC and CoinGecko Onchain API data, audits underlying long-tail token pools for liquidity and rug risk, computes a deterministic 0–100 Trust Score, and generates a policy-guarded copy-execution plan (Jupiter Swap + Solana Actions/Blinks).
 
+**Live app:** https://whale-mirror-rose.vercel.app · **Demo video:** https://youtu.be/btM2GjyTkEE
+
+The agent runs a 4-step trace: (1) wallet & holdings discovery via Solana RPC + CoinGecko pricing, (2) long-tail pool & Rug-Shield audit, (3) deterministic smart-money vs. exit-liquidity scoring, and (4) a policy-guarded mirror plan. A token is only approved for mirroring if the target wallet holds a meaningful position (≥ $10, not dust), its pool reserve clears the user's minimum-liquidity guardrail, and it is not under heavy 24h sell pressure (< 35% buys across > 20 trades). Every number is traceable in the expandable **CoinGecko Data Receipts** drawer, which lists each endpoint, HTTP status, latency, timestamp, and the raw JSON response.
+
 ---
 
 ## How CoinGecko API is Used
@@ -52,6 +56,11 @@ All CoinGecko API calls run strictly server-side inside Next.js Route Handlers (
 
 ## Screenshots
 
-- `docs/screenshots/dashboard.png` — Main forensic terminal & 4-step agent trace
-- `docs/screenshots/verdict-mirror.png` — Trust Score verdict & Policy-Guarded Mirror Execution
-- `docs/screenshots/data-receipts.png` — Expandable CoinGecko Data Receipts drawer
+### Main forensic terminal & live CoinGecko long-tail pools
+![WhaleMirror dashboard](docs/screenshots/dashboard.svg)
+
+### Autonomous 4-step forensic trace & Trust Score verdict
+![WhaleMirror agent trace and verdict](docs/screenshots/verdict-mirror.svg)
+
+### CoinGecko Data Receipts audit trail
+![CoinGecko Data Receipts drawer](docs/screenshots/data-receipts.svg)
